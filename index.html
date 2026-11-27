@@ -16,6 +16,7 @@
     --success: #4ade80;
     --error: #f87171;
     --warn: #fbbf24;
+    --local: #a78bfa;
     --mono: 'SF Mono', 'Fira Code', Consolas, monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -31,6 +32,7 @@
   .container { width: 100%; max-width: 900px; }
   h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.25rem; }
   .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+  .subtitle code { font-family: var(--mono); color: var(--accent); }
 
   .panel {
     background: var(--panel);
@@ -41,6 +43,7 @@
   }
   .field { margin-bottom: 1rem; }
   label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; }
+  label .sub { font-weight: 400; color: #64748b; font-size: 0.78rem; }
   input {
     width: 100%;
     padding: 0.7rem 0.9rem;
@@ -54,7 +57,35 @@
     transition: border-color 0.2s;
   }
   input:focus { border-color: var(--accent); }
-  .hint { font-size: 0.75rem; color: var(--muted); margin-top: 0.35rem; }
+  .hint { font-size: 0.75rem; color: var(--muted); margin-top: 0.35rem; line-height: 1.5; }
+  .hint code { font-family: var(--mono); color: #cbd5e1; }
+  .hint .warntext { color: var(--warn); }
+  .hint .errtext { color: var(--error); }
+  .hint .oktext { color: var(--success); }
+
+  /* ---- 预设选项 ---- */
+  .preset-group { margin-bottom: 0.95rem; }
+  .group-title {
+    font-size: 0.7rem; color: #64748b; text-transform: uppercase;
+    letter-spacing: 0.06em; margin-bottom: 0.45rem;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.42rem 0.72rem;
+    font-size: 0.78rem; font-weight: 500; font-family: inherit;
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    border-radius: 999px; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.active { background: rgba(56,189,248,0.12); border-color: var(--accent); color: var(--accent); }
+  .chip .cdot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .cdot.ok { background: var(--success); }
+  .cdot.blocked { background: var(--error); }
+  .cdot.unknown { background: var(--warn); }
+  .cdot.local { background: var(--local); }
+  .chip.custom-chip { border-style: dashed; }
 
   .row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
   button {
@@ -183,19 +214,130 @@
 <div class="container">
 
   <h1>🔌 API 连通性测试 & 模型获取</h1>
-  <p class="subtitle">输入 Base URL 和 API Key，发送 <code style="font-family:var(--mono);color:var(--accent);">GET /models</code> 请求验证连通性并列出可用模型。</p>
+  <p class="subtitle">选择或输入 Base URL 和 API Key，发送 <code>GET /models</code> 请求验证连通性并列出可用模型。</p>
 
   <!-- 输入区 -->
   <div class="panel">
+
+    <div class="field">
+      <label>快速选择 <span class="sub">点标签填入 Base URL；选「自定义地址」则手动输入</span></label>
+
+      <div class="preset-group">
+        <div class="group-title">国际厂商</div>
+        <div class="chips">
+          <button class="chip" data-url="https://openrouter.ai/api/v1" data-cors="ok" data-note="实测可直接在浏览器调用（CORS 允许 *）。">
+            <span class="cdot ok"></span>OpenRouter
+          </button>
+          <button class="chip" data-url="https://api.x.ai/v1" data-cors="ok" data-note="实测可直接在浏览器调用（CORS 允许 *）。">
+            <span class="cdot ok"></span>xAI Grok
+          </button>
+          <button class="chip" data-url="https://api.openai.com/v1" data-cors="unknown" data-note="本机网络无法直连该域名（直连与代理均超时），CORS 未核实；若被拦请改用反代地址。">
+            <span class="cdot unknown"></span>OpenAI
+          </button>
+          <button class="chip" data-url="https://api.anthropic.com/v1" data-cors="blocked" data-note="实测未下发 CORS 头，浏览器直连必然被拦；且鉴权用 x-api-key（非 Bearer）。请填你自己的反代地址。">
+            <span class="cdot blocked"></span>Anthropic Claude
+          </button>
+          <button class="chip" data-url="https://generativelanguage.googleapis.com/v1beta" data-cors="ok" data-note="实测 CORS 放行；鉴权用 x-goog-api-key（页面已自动适配）。">
+            <span class="cdot ok"></span>Google Gemini
+          </button>
+          <button class="chip" data-url="https://api.groq.com/openai/v1" data-cors="blocked" data-note="实测未下发 CORS 头，浏览器直连会被拦，请走反代。">
+            <span class="cdot blocked"></span>Groq
+          </button>
+          <button class="chip" data-url="https://api.together.xyz/v1" data-cors="blocked" data-note="实测未下发 CORS 头，浏览器直连会被拦，请走反代。">
+            <span class="cdot blocked"></span>Together AI
+          </button>
+          <button class="chip" data-url="https://api.mistral.ai/v1" data-cors="unknown" data-note="本机网络无法直连该域名，CORS 未核实。">
+            <span class="cdot unknown"></span>Mistral
+          </button>
+          <button class="chip" data-url="https://integrate.api.nvidia.com/v1" data-cors="blocked" data-note="实测端点可达但不返回 CORS 头，浏览器直连会被拦，请走反代。">
+            <span class="cdot blocked"></span>NVIDIA NIM
+          </button>
+          <button class="chip" data-url="https://api.fireworks.ai/inference/v1" data-cors="ok" data-note="实测 CORS 放行，可直接调用。">
+            <span class="cdot ok"></span>Fireworks AI
+          </button>
+          <button class="chip" data-url="https://api.cohere.com/v2" data-cors="blocked" data-note="实测未下发 CORS 头，浏览器直连会被拦，请走反代。">
+            <span class="cdot blocked"></span>Cohere
+          </button>
+        </div>
+      </div>
+
+      <div class="preset-group">
+        <div class="group-title">国内厂商 / 聚合</div>
+        <div class="chips">
+          <button class="chip" data-url="https://api.deepseek.com/v1" data-cors="ok" data-note="实测 CORS 放行（回显来源），可直接调用。">
+            <span class="cdot ok"></span>DeepSeek
+          </button>
+          <button class="chip" data-url="https://api.siliconflow.cn/v1" data-cors="ok" data-note="实测 CORS 放行，可直接调用。">
+            <span class="cdot ok"></span>硅基流动 SiliconFlow
+          </button>
+          <button class="chip" data-url="https://dashscope.aliyuncs.com/compatible-mode/v1" data-cors="ok" data-note="实测 CORS 放行，可直接调用。">
+            <span class="cdot ok"></span>阿里云百炼 DashScope
+          </button>
+          <button class="chip" data-url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1" data-cors="ok" data-note="实测 CORS 放行，可直接调用。">
+            <span class="cdot ok"></span>百炼 国际站
+          </button>
+          <button class="chip" data-url="https://open.bigmodel.cn/api/paas/v4" data-cors="ok" data-note="实测 CORS 放行（回显来源），可直接调用。">
+            <span class="cdot ok"></span>智谱 GLM
+          </button>
+          <button class="chip" data-url="https://api.moonshot.cn/v1" data-cors="ok" data-note="实测 CORS 放行（回显来源），可直接调用。">
+            <span class="cdot ok"></span>月之暗面 Kimi 国内
+          </button>
+          <button class="chip" data-url="https://api.moonshot.ai/v1" data-cors="ok" data-note="实测 CORS 放行（回显来源），可直接调用。">
+            <span class="cdot ok"></span>Kimi 国际
+          </button>
+          <button class="chip" data-url="https://api.minimaxi.com/v1" data-cors="ok" data-note="实测 CORS 放行（回显来源），可直接调用。">
+            <span class="cdot ok"></span>MiniMax 国内
+          </button>
+          <button class="chip" data-url="https://api.minimax.io/v1" data-cors="ok" data-note="实测 CORS 放行（回显来源），可直接调用。">
+            <span class="cdot ok"></span>MiniMax 国际
+          </button>
+          <button class="chip" data-url="https://api.minimax.chat/v1" data-cors="ok" data-note="旧域名，实测 CORS 放行；新接入建议用 minimaxi.com / minimax.io。">
+            <span class="cdot ok"></span>MiniMax 旧域名
+          </button>
+          <button class="chip" data-url="https://api.hunyuan.cloud.tencent.com/v1" data-cors="ok" data-note="实测 CORS 放行（回显来源），可直接调用。">
+            <span class="cdot ok"></span>腾讯混元
+          </button>
+          <button class="chip" data-url="https://api.stepfun.com/v1" data-cors="ok" data-note="实测 CORS 放行（回显来源），可直接调用。">
+            <span class="cdot ok"></span>阶跃星辰 StepFun
+          </button>
+          <button class="chip" data-url="https://qianfan.baidubce.com/v2" data-cors="ok" data-note="实测 CORS 放行；无鉴权时返回 403 属正常（需有效 AK/SK）。">
+            <span class="cdot ok"></span>百度千帆
+          </button>
+          <button class="chip" data-url="https://ark.cn-beijing.volces.com/api/v3" data-cors="blocked" data-note="实测未下发 CORS 头，浏览器直连会被拦，请走反代。">
+            <span class="cdot blocked"></span>火山方舟 豆包
+          </button>
+          <button class="chip" data-url="https://spark-api-open.xf-yun.com/v1" data-cors="blocked" data-note="实测未下发 CORS 头，浏览器直连会被拦，请走反代。">
+            <span class="cdot blocked"></span>讯飞星火
+          </button>
+        </div>
+      </div>
+
+      <div class="preset-group">
+        <div class="group-title">本地推理</div>
+        <div class="chips">
+          <button class="chip" data-url="http://localhost:11434/v1" data-cors="local" data-note="需本机运行 Ollama；Chrome / Firefox 允许 https 页面请求 http://localhost。">
+            <span class="cdot local"></span>Ollama :11434
+          </button>
+          <button class="chip" data-url="http://localhost:1234/v1" data-cors="local" data-note="需本机运行 LM Studio 本地服务器。">
+            <span class="cdot local"></span>LM Studio :1234
+          </button>
+          <button class="chip custom-chip" data-custom="1">
+            ✏️ 自定义地址
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div class="field">
       <label for="baseUrl">Base URL</label>
-      <input id="baseUrl" type="url" placeholder="https://apihub.agnes-ai.com/v1" value="https://apihub.agnes-ai.com/v1" spellcheck="false">
-      <div class="hint">通常以 <code>/v1</code> 结尾。Agnes 默认：<code>https://apihub.agnes-ai.com/v1</code></div>
+      <input id="baseUrl" type="url" placeholder="https://your-provider.com/v1" spellcheck="false">
+      <div class="hint" id="baseHint">通常以 <code>/v1</code> 结尾。上方绿点=实测可直连，红点=实测无 CORS 需反代，黄点=本机不可达未核实。</div>
+      <div class="hint" id="authHint">鉴权方式：<span id="authMode">Authorization: Bearer（OpenAI 兼容风格）</span></div>
     </div>
     <div class="field">
       <label for="apiKey">API Key</label>
       <input id="apiKey" type="password" placeholder="sk-..." spellcheck="false" autocomplete="off">
-      <div class="hint">Key 仅保留在当前页面内存中，不会发送到任何第三方。</div>
+      <div class="hint">Key 只保留在当前页面内存中，仅随请求发往你选择/填写的 Base URL；本页无任何第三方脚本。</div>
     </div>
     <div class="row">
       <button class="btn-primary" id="testBtn">测试并获取模型</button>
@@ -257,6 +399,9 @@
   const errorRawDetails = $('errorRawDetails');
   const errorRawResponse = $('errorRawResponse');
   const copyBtn      = $('copyBtn');
+  const baseHint     = $('baseHint');
+  const authHint     = $('authHint');
+  const authMode     = $('authMode');
 
   let lastModels = [];
 
@@ -278,6 +423,79 @@
     lastModels = [];
   }
 
+  /* ---------- 鉴权方式推断（不同厂商请求头不同） ---------- */
+  function inferAuth(url) {
+    const u = (url || '').toLowerCase();
+    if (u.includes('api.anthropic.com')) {
+      return { mode: 'x-api-key', label: 'x-api-key + anthropic-version（Anthropic 原生风格）' };
+    }
+    if (u.includes('generativelanguage.googleapis.com')) {
+      return { mode: 'x-goog-api-key', label: 'x-goog-api-key（Google Gemini 原生风格）' };
+    }
+    return { mode: 'bearer', label: 'Authorization: Bearer（OpenAI 兼容风格）' };
+  }
+
+  /* ---------- 预设选择 ---------- */
+  const chips = Array.prototype.slice.call(document.querySelectorAll('.chip'));
+
+  function clearChipActive() {
+    chips.forEach((c) => c.classList.remove('active'));
+  }
+
+  function paintHint() {
+    const url = baseUrlInput.value.trim();
+    const active = chips.find((c) => c.classList.contains('active'));
+
+    if (!url) {
+      baseHint.innerHTML = '通常以 <code>/v1</code> 结尾。上方绿点=实测可直连，红点=实测无 CORS 需反代，黄点=本机不可达未核实。';
+      return;
+    }
+    if (active && active.dataset.note) {
+      const cls = active.dataset.cors === 'ok' ? 'oktext'
+                : active.dataset.cors === 'blocked' ? 'errtext'
+                : active.dataset.cors === 'local' ? '' : 'warntext';
+      baseHint.innerHTML = '<span class="' + cls + '">' + escapeHtml(active.dataset.note) + '</span>';
+    } else {
+      baseHint.innerHTML = '自定义地址：<code>' + escapeHtml(url) + '</code>';
+    }
+  }
+
+  function updateAuthHint() {
+    const a = inferAuth(baseUrlInput.value.trim());
+    authMode.textContent = a.label;
+    return a;
+  }
+
+  chips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      if (chip.dataset.custom) {
+        clearChipActive();
+        baseUrlInput.value = '';
+        baseUrlInput.focus();
+      } else {
+        clearChipActive();
+        chip.classList.add('active');
+        baseUrlInput.value = chip.dataset.url;
+        try { localStorage.setItem('api_test_base_url', chip.dataset.url); } catch (e) {}
+      }
+      updateAuthHint();
+      paintHint();
+    });
+  });
+
+  baseUrlInput.addEventListener('input', () => {
+    const url = baseUrlInput.value.trim();
+    const match = chips.find((c) => c.dataset.url === url);
+    clearChipActive();
+    if (match) match.classList.add('active');
+    updateAuthHint();
+    paintHint();
+  });
+
+  baseUrlInput.addEventListener('change', () => {
+    try { localStorage.setItem('api_test_base_url', baseUrlInput.value.trim()); } catch (e) {}
+  });
+
   /* ---------- 构建请求 URL ---------- */
   function buildModelsUrl(baseUrl) {
     let base = baseUrl.trim().replace(/\/+$/, '');
@@ -295,7 +513,7 @@
     const key     = apiKeyInput.value.trim();
 
     if (!rawBase) {
-      setStatus('error', '请填写 Base URL');
+      setStatus('error', '请先选择预设或填写 Base URL');
       return;
     }
     if (!key) {
@@ -312,19 +530,25 @@
       return;
     }
 
+    const auth = updateAuthHint();
+
     testBtn.disabled = true;
     setStatus('loading', '正在请求 ' + url + ' …');
 
     const t0 = performance.now();
 
     try {
-      const resp = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Authorization': 'Bearer ' + key,
-          'Accept': 'application/json'
-        }
-      });
+      const headers = { 'Accept': 'application/json' };
+      if (auth.mode === 'x-api-key') {
+        headers['x-api-key'] = key;
+        headers['anthropic-version'] = '2023-06-01';
+      } else if (auth.mode === 'x-goog-api-key') {
+        headers['x-goog-api-key'] = key;
+      } else {
+        headers['Authorization'] = 'Bearer ' + key;
+      }
+
+      const resp = await fetch(url, { method: 'GET', headers: headers });
 
       const elapsed = Math.round(performance.now() - t0);
       const text = await resp.text();
@@ -475,14 +699,21 @@
     if (e.key === 'Enter') apiKeyInput.focus();
   });
 
-  // 预填上次的 Base URL（仅本地）
+  // 预填上次使用的 Base URL（仅本机 localStorage，不是硬编码默认值）
   try {
     const saved = localStorage.getItem('api_test_base_url');
-    if (saved) baseUrlInput.value = saved;
-  } catch {}
-  baseUrlInput.addEventListener('change', () => {
-    try { localStorage.setItem('api_test_base_url', baseUrlInput.value.trim()); } catch {}
-  });
+    if (saved) {
+      baseUrlInput.value = saved;
+      const match = chips.find((c) => c.dataset.url === saved);
+      if (match) {
+        clearChipActive();
+        match.classList.add('active');
+        paintHint();
+      }
+    }
+  } catch (e) {}
+  updateAuthHint();
+  paintHint();
 
 })();
 </script>
