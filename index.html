@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>API 连通性测试 & 模型获取</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --success: #4ade80;
+    --error: #f87171;
+    --warn: #fbbf24;
+    --mono: 'SF Mono', 'Fira Code', Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+  .container { width: 100%; max-width: 900px; }
+  h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.25rem; }
+  .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .field { margin-bottom: 1rem; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; }
+  input {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-family: var(--mono);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: var(--accent); }
+  .hint { font-size: 0.75rem; color: var(--muted); margin-top: 0.35rem; }
+
+  .row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+  button {
+    padding: 0.7rem 1.4rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: #0f172a; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.9rem;
+    font-size: 0.8rem;
+  }
+  .btn-ghost:hover { border-color: var(--accent); }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    margin-top: 1rem;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot.idle { background: var(--muted); }
+  .dot.loading { background: var(--warn); animation: pulse 1s infinite; }
+  .dot.success { background: var(--success); }
+  .dot.error { background: var(--error); }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  .result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .badge {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    background: var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .model-list { display: flex; flex-direction: column; gap: 0.4rem; }
+  .model-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 0.8rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-family: var(--mono);
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .model-id { color: var(--accent); word-break: break-all; }
+  .model-owner { color: var(--muted); font-size: 0.72rem; }
+
+  .error-box {
+    background: rgba(248, 113, 113, 0.1);
+    border: 1px solid rgba(248, 113, 113, 0.3);
+    border-radius: 8px;
+    padding: 0.9rem;
+    font-size: 0.82rem;
+    color: var(--error);
+    line-height: 1.6;
+    word-break: break-word;
+  }
+  .error-box strong { display: block; margin-bottom: 0.3rem; }
+
+  details { margin-top: 1rem; }
+  summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--muted);
+    user-select: none;
+  }
+  summary:hover { color: var(--accent); }
+  pre {
+    margin-top: 0.5rem;
+    padding: 0.8rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-family: var(--mono);
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--muted);
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .hidden { display: none; }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+  }
+  .meta-cell {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem 0.7rem;
+  }
+  .meta-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .meta-value { font-size: 0.82rem; font-family: var(--mono); margin-top: 0.15rem; word-break: break-all; }
+  .meta-value.ok { color: var(--success); }
+  .meta-value.fail { color: var(--error); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1>🔌 API 连通性测试 & 模型获取</h1>
+  <p class="subtitle">输入 Base URL 和 API Key，发送 <code style="font-family:var(--mono);color:var(--accent);">GET /models</code> 请求验证连通性并列出可用模型。</p>
+
+  <!-- 输入区 -->
+  <div class="panel">
+    <div class="field">
+      <label for="baseUrl">Base URL</label>
+      <input id="baseUrl" type="url" placeholder="https://apihub.agnes-ai.com/v1" value="https://apihub.agnes-ai.com/v1" spellcheck="false">
+      <div class="hint">通常以 <code>/v1</code> 结尾。Agnes 默认：<code>https://apihub.agnes-ai.com/v1</code></div>
+    </div>
+    <div class="field">
+      <label for="apiKey">API Key</label>
+      <input id="apiKey" type="password" placeholder="sk-..." spellcheck="false" autocomplete="off">
+      <div class="hint">Key 仅保留在当前页面内存中，不会发送到任何第三方。</div>
+    </div>
+    <div class="row">
+      <button class="btn-primary" id="testBtn">测试并获取模型</button>
+      <button class="btn-ghost" id="clearBtn">清空结果</button>
+    </div>
+    <div class="status" id="statusBar">
+      <span class="dot idle" id="statusDot"></span>
+      <span id="statusText" style="color:var(--muted);">等待测试</span>
+    </div>
+  </div>
+
+  <!-- 结果区 -->
+  <div class="panel hidden" id="resultPanel">
+    <div class="result-header">
+      <div style="display:flex;align-items:center;gap:0.6rem;">
+        <h2 style="font-size:1rem;font-weight:600;" id="resultTitle">模型列表</h2>
+        <span class="badge" id="modelCount">0</span>
+      </div>
+      <button class="btn-ghost" id="copyBtn">复制模型 ID</button>
+    </div>
+    <div class="meta-grid" id="metaGrid"></div>
+    <div class="model-list" id="modelList"></div>
+    <details id="rawDetails">
+      <summary>查看原始响应</summary>
+      <pre id="rawResponse"></pre>
+    </details>
+  </div>
+
+  <!-- 错误区 -->
+  <div class="panel hidden" id="errorPanel">
+    <div class="error-box" id="errorBox"></div>
+    <details id="errorRawDetails">
+      <summary>查看原始错误响应</summary>
+      <pre id="errorRawResponse"></pre>
+    </details>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+
+  const baseUrlInput = $('baseUrl');
+  const apiKeyInput  = $('apiKey');
+  const testBtn      = $('testBtn');
+  const clearBtn     = $('clearBtn');
+  const statusDot    = $('statusDot');
+  const statusText   = $('statusText');
+  const resultPanel  = $('resultPanel');
+  const resultTitle  = $('resultTitle');
+  const modelCount   = $('modelCount');
+  const metaGrid     = $('metaGrid');
+  const modelList    = $('modelList');
+  const rawDetails   = $('rawDetails');
+  const rawResponse  = $('rawResponse');
+  const errorPanel   = $('errorPanel');
+  const errorBox     = $('errorBox');
+  const errorRawDetails = $('errorRawDetails');
+  const errorRawResponse = $('errorRawResponse');
+  const copyBtn      = $('copyBtn');
+
+  let lastModels = [];
+
+  /* ---------- 状态 ---------- */
+  function setStatus(type, text) {
+    statusDot.className = 'dot ' + type;
+    statusText.textContent = text;
+    statusText.style.color = type === 'success' ? 'var(--success)'
+                          : type === 'error'   ? 'var(--error)'
+                          : type === 'loading' ? 'var(--warn)'
+                          : 'var(--muted)';
+  }
+
+  function resetUI() {
+    resultPanel.classList.add('hidden');
+    errorPanel.classList.add('hidden');
+    rawDetails.open = false;
+    errorRawDetails.open = false;
+    lastModels = [];
+  }
+
+  /* ---------- 构建请求 URL ---------- */
+  function buildModelsUrl(baseUrl) {
+    let base = baseUrl.trim().replace(/\/+$/, '');
+    // 如果用户填了完整 /models 地址，直接使用
+    if (/\/models$/i.test(base)) return base;
+    // 否则拼接 /models
+    return base + '/models';
+  }
+
+  /* ---------- 核心测试 ---------- */
+  async function testAndFetch() {
+    resetUI();
+
+    const rawBase = baseUrlInput.value.trim();
+    const key     = apiKeyInput.value.trim();
+
+    if (!rawBase) {
+      setStatus('error', '请填写 Base URL');
+      return;
+    }
+    if (!key) {
+      setStatus('error', '请填写 API Key');
+      return;
+    }
+
+    let url;
+    try {
+      url = buildModelsUrl(rawBase);
+      new URL(url); // 校验 URL 合法性
+    } catch {
+      setStatus('error', 'URL 格式不合法');
+      return;
+    }
+
+    testBtn.disabled = true;
+    setStatus('loading', '正在请求 ' + url + ' …');
+
+    const t0 = performance.now();
+
+    try {
+      const resp = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Authorization': 'Bearer ' + key,
+          'Accept': 'application/json'
+        }
+      });
+
+      const elapsed = Math.round(performance.now() - t0);
+      const text = await resp.text();
+
+      if (!resp.ok) {
+        setStatus('error', '请求失败（HTTP ' + resp.status + '），耗时 ' + elapsed + 'ms');
+        showError('HTTP ' + resp.status + ' ' + (resp.statusText || ''), text, elapsed, url);
+        return;
+      }
+
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        setStatus('error', '响应不是合法 JSON');
+        showError('JSON 解析失败', text.slice(0, 2000), elapsed, url);
+        return;
+      }
+
+      // 兼容标准 { data: [...] } 以及直接数组
+      const models = Array.isArray(data) ? data
+                    : Array.isArray(data.data) ? data.data
+                    : null;
+
+      if (!models) {
+        setStatus('error', '响应中未找到模型列表（期望 data 数组）');
+        showError('响应结构不符合预期，未找到 data 数组', text.slice(0, 2000), elapsed, url);
+        return;
+      }
+
+      setStatus('success', '连通成功 · ' + models.length + ' 个模型 · ' + elapsed + 'ms');
+      renderResult(models, elapsed, url, data);
+
+    } catch (err) {
+      const elapsed = Math.round(performance.now() - t0);
+      let msg = err.message || String(err);
+      let hint = '';
+      if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+        hint = '可能原因：① CORS 限制（该 API 不允许浏览器直接请求）；② 网络不通；③ URL 拼写错误。' +
+               '可尝试在浏览器新标签直接打开请求 URL 排查，或通过后端代理转发。';
+      }
+      setStatus('error', '网络或 CORS 错误');
+      showError(msg, hint, elapsed, url);
+    } finally {
+      testBtn.disabled = false;
+    }
+  }
+
+  /* ---------- 渲染成功结果 ---------- */
+  function renderResult(models, elapsed, url, rawData) {
+    lastModels = models;
+
+    // 元信息
+    metaGrid.innerHTML = '';
+    const metaItems = [
+      { label: '请求 URL', value: url, cls: '' },
+      { label: '耗时', value: elapsed + ' ms', cls: 'ok' },
+      { label: '模型数', value: String(models.length), cls: 'ok' },
+      { label: '响应状态', value: 'OK', cls: 'ok' }
+    ];
+    metaItems.forEach((m) => {
+      const cell = document.createElement('div');
+      cell.className = 'meta-cell';
+      cell.innerHTML = '<div class="meta-label">' + escapeHtml(m.label) + '</div>' +
+                       '<div class="meta-value ' + m.cls + '">' + escapeHtml(m.value) + '</div>';
+      metaGrid.appendChild(cell);
+    });
+
+    modelCount.textContent = models.length;
+
+    // 模型列表
+    modelList.innerHTML = '';
+    if (models.length === 0) {
+      modelList.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;padding:0.5rem;">API 返回了空模型列表。</div>';
+    } else {
+      models.forEach((m) => {
+        const id = m.id || m.name || m.model || '(未命名字段)';
+        const owner = m.owned_by || m.owner || m.object || '';
+        const row = document.createElement('div');
+        row.className = 'model-item';
+        row.innerHTML = '<span class="model-id">' + escapeHtml(String(id)) + '</span>' +
+                        (owner ? '<span class="model-owner">' + escapeHtml(String(owner)) + '</span>' : '');
+        modelList.appendChild(row);
+      });
+    }
+
+    // 原始响应
+    rawResponse.textContent = JSON.stringify(rawData, null, 2);
+    resultPanel.classList.remove('hidden');
+    copyBtn.classList.remove('hidden');
+  }
+
+  /* ---------- 渲染错误 ---------- */
+  function showError(title, detail, elapsed, url) {
+    errorBox.innerHTML = '<strong>❌ ' + escapeHtml(title) + '</strong>' +
+                         (detail ? '<div style="margin-top:0.4rem;color:var(--muted);">' + escapeHtml(detail) + '</div>' : '') +
+                         '<div style="margin-top:0.5rem;font-size:0.75rem;color:var(--muted);">请求：' + escapeHtml(url) + (elapsed != null ? ' · 耗时 ' + elapsed + 'ms' : '') + '</div>';
+    if (detail && detail.length > 200) {
+      errorRawResponse.textContent = detail;
+      errorRawDetails.classList.remove('hidden');
+    } else {
+      errorRawDetails.classList.add('hidden');
+    }
+    errorPanel.classList.remove('hidden');
+  }
+
+  /* ---------- 复制 ---------- */
+  function copyModelIds() {
+    if (!lastModels.length) return;
+    const text = lastModels.map((m) => m.id || m.name || m.model || '').filter(Boolean).join('\n');
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = copyBtn.textContent;
+      copyBtn.textContent = '已复制 ✓';
+      setTimeout(() => { copyBtn.textContent = orig; }, 1500);
+    }).catch(() => {
+      // 降级
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      copyBtn.textContent = '已复制 ✓';
+      setTimeout(() => { copyBtn.textContent = '复制模型 ID'; }, 1500);
+    });
+  }
+
+  /* ---------- 工具 ---------- */
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  testBtn.addEventListener('click', testAndFetch);
+  clearBtn.addEventListener('click', () => {
+    resetUI();
+    setStatus('idle', '等待测试');
+  });
+  copyBtn.addEventListener('click', copyModelIds);
+
+  // 回车快捷触发
+  apiKeyInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') testAndFetch();
+  });
+  baseUrlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') apiKeyInput.focus();
+  });
+
+  // 预填上次的 Base URL（仅本地）
+  try {
+    const saved = localStorage.getItem('api_test_base_url');
+    if (saved) baseUrlInput.value = saved;
+  } catch {}
+  baseUrlInput.addEventListener('change', () => {
+    try { localStorage.setItem('api_test_base_url', baseUrlInput.value.trim()); } catch {}
+  });
+
+})();
+</script>
+</body>
+</html>
